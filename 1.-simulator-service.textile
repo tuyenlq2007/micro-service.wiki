@@ -11,10 +11,13 @@ get '/hello' do
 end
 
 get '/frank' do
+#log request
+puts "#{ request.env }"
+#read file
 file = File.read('1.json')
 data_hash = JSON.parse(file)
-
 name = "Frank"
+#response
 content_type :json
 data_hash.to_json
 # { :name => 'John Doe'}.to_json
