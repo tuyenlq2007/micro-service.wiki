@@ -1,0 +1,44 @@
+<pre><code><pre><code>
+
+#create 1 simulator service and test the request that send to the service
+
+#1.rb service
+
+require 'sinatra'
+require 'json'
+get '/hello' do
+"Hello Sinatra!"
+end
+
+get '/frank' do
+file = File.read('1.json')
+data_hash = JSON.parse(file)
+
+name = "Frank"
+content_type :json
+data_hash.to_json
+# { :name => 'John Doe'}.to_json
+
+end
+
+
+#json file 1.json
+{ "name" : "John Doe"}
+
+#airborne.rb client rspec
+
+require 'airborne'
+
+describe 'sample spec' do
+  #it 'should validate types' do
+  #  get 'http://example.com/api/v1/simple_get' #json api that returns { "name" : "John Doe" }
+  #  expect_json_types(name: :string)
+  #end
+
+  it 'should validate values' do
+    get 'http://localhost:4567/frank' #json api that returns { "name" : "John Doe" }
+    expect_json(name: 'John Doe')	
+  end
+end
+
+</code></pre></code></pre>
