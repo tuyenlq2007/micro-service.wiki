@@ -1,0 +1,147 @@
+#!/usr/bin/env ruby
+# encoding: utf-8
+#rpc_server.rb
+
+require "bunny"
+
+conn = Bunny.new(:automatically_recover => false)
+conn.start
+
+ch   = conn.create_channel
+
+class FibonacciServer
+
+  def initialize(ch)
+    @ch = ch
+  end
+
+  def start(queue_name)
+    @q = @ch.queue(queue_name)
+    @x = @ch.default_exchange
+
+    @q.subscribe(:block => true) do |delivery_info, properties, payload|	
+      n = payload.to_i
+      r = self.class.fib(n)
+	puts "server subscribe delivery_info : #{delivery_info}"
+	puts "server subscribe properties : #{properties}"
+	puts "server subscribe payload : #{payload}"
+      puts " [.] fib(#{n})"
+
+      @x.publish(r.to_s, :routing_key => properties.reply_to, :correlation_id => properties.correlation_id)
+	  puts "server publish :routing_key : #{properties.reply_to}"
+	  puts "server publish :correlation_id : #{properties.correlation_id}"
+	  puts "server publish properties : #{properties}"	  
+    end
+  end
+
+
+  def self.fib(n)
+    case n
+    when 0 then 0
+    when 1 then 1
+    else
+      fib(n - 1) + fib(n - 2)
+    end
+  end
+end
+
+begin
+  server = FibonacciServer.new(ch)
+  puts " [x] Awaiting RPC requests"
+  server.start("rpc_queue")
+rescue Interrupt => _
+  ch.close
+  conn.close
+
+  exit(0)
+end
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+#!/usr/bin/env ruby
+# encoding: utf-8
+# rpc_client.rb
+
+require "bunny"
+require "thread"
+
+conn = Bunny.new(:automatically_recover => false)
+conn.start
+
+ch   = conn.create_channel
+
+
+class FibonacciClient
+  attr_reader :reply_queue
+  attr_accessor :response, :call_id
+  attr_reader :lock, :condition
+
+  def initialize(ch, server_queue)
+    @ch             = ch
+    @x              = ch.default_exchange
+
+    @server_queue   = server_queue
+    @reply_queue    = ch.queue("", :exclusive => true)
+	puts "@reply_queue.name : #{@reply_queue.name}"
+
+    @lock      = Mutex.new
+    @condition = ConditionVariable.new
+    that       = self
+
+    @reply_queue.subscribe do |delivery_info, properties, payload|
+	puts "client subscribe delivery_info : #{delivery_info}"	
+	puts "client subscribe properties : #{properties}"	
+	puts "client subscribe payload : #{payload}"	
+      if properties[:correlation_id] == that.call_id
+        that.response = payload.to_i
+        that.lock.synchronize{that.condition.signal}
+      end
+    end
+  end
+
+  def call(n)
+    self.call_id = self.generate_uuid
+
+    @x.publish(n.to_s,
+      :routing_key    => @server_queue,
+      :correlation_id => call_id,
+      :reply_to       => @reply_queue.name)
+	
+	puts "client publish @server_queue : #{@server_queue}"
+	puts "client publish correlation_id : #{call_id}"
+	puts "client publish @reply_queue.name : #{@reply_queue.name}"
+	
+    lock.synchronize{condition.wait(lock)}
+    response
+  end
+
+  protected
+
+  def generate_uuid
+    # very naive but good enough for code
+    # examples
+    "#{rand}#{rand}#{rand}"
+  end
+end
+
+
+client   = FibonacciClient.new(ch, "rpc_queue")
+puts " [x] Requesting fib(30)"
+response = client.call(30)
+puts " [.] Got #{response}"
+
+ch.close
+conn.close
