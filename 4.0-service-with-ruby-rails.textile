@@ -1,0 +1,10 @@
+#install curl
+
+First download last available libcurl in windows, which currently is 7.40.0.
+
+Notice most up-to-date version curl-7.47.1-win32-mingw not working, so still using 7.40.0.
+
+Extract to C:\curl and install the curb via below command.
+
+
+gem install curb --platform=ruby -- --with-curl-lib=C:/curl/bin --with-curl-include=C:/curl/include
