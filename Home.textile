@@ -1,5 +1,15 @@
+START: Administrator mode
+
 cd C:\Program Files\RabbitMQ Server\rabbitmq_server-3.6.6\sbin
 
 rabbitmqctl stop 
 
 rabbitmq-server start
+
+
+
+Admin page
+
+rabbitmq-plugins enable rabbitmq_management
+http://localhost:15672/#/users
+guest/guest
